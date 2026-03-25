@@ -1,0 +1,70 @@
+<script>
+let currentPage = 1;
+let currentKw = '';
+let isLoading = false;
+const panClass = {"阿里云盘":"pan-ali","夸克网盘":"pan-quark","百度网盘":"pan-baidu","迅雷云盘":"pan-thunder"};
+function panBadgeClass(name){return panClass[name]||'pan-other';}
+function doSearch(page){
+  const kw = document.getElementById('kw').value.trim();
+  if(!kw){alert('请输入关键词');return;}
+  if(isLoading)return;
+  currentKw=kw; currentPage=page||1; isLoading=true;
+  const btn=document.getElementById('searchBtn');
+  btn.textContent='搜索中...'; btn.disabled=true;
+  const content=document.getElementById('content');
+  content.innerHTML='<div class="loading"><div class="spinner"></div>正在搜索，请稍候...</div>';
+  fetch(`/api/search?q=${encodeURIComponent(kw)}&page=${currentPage}`)
+    .then(r=>r.json())
+    .then(data=>{
+      isLoading=false; btn.textContent='搜索'; btn.disabled=false;
+      if(data.error){content.innerHTML=`<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">搜索失败</div><div class="empty-sub">${data.error}</div></div>`;return;}
+      if(!data.results||!data.results.length){content.innerHTML='<div class="empty"><div class="empty-icon">🧐</div><div class="empty-text">未找到相关资源</div><div class="empty-sub">尝试其他关键词</div></div>';return;}
+      let html=`<div class="status">📊 找到 <b>${data.total.toLocaleString()}</b> 个资源，展示第 ${data.page} 页</div>`;
+      html+='<div class="results-grid">';
+      data.results.forEach(item=>{
+        const bc=panBadgeClass(item.pan_type);
+        let filesHtml='';
+        if(item.files&&item.files.length){
+          filesHtml='<div class="card-files">'+item.files.map(f=>`<div class="file-item">📄 ${f}</div>`).join('')+ '</div>';
+        }
+        html+=`<a class="card" href="${item.detail_url}" target="_blank">
+          <div class="card-header">
+            <div class="card-title">${item.title||' 无标题'}</div>
+            <span class="pan-badge ${bc}">${item.pan_type}</span>
+          </div>
+          ${filesHtml}
+          <div class="card-meta">
+            <div class="meta-item">📁 <span>${item.file_num}</span> 个文件</div>
+            <div class="meta-item">💾 <span>${item.total_size}</span></div>
+            <div class="meta-item">📅 <span>${item.create_time}</span></div>
+          </div>
+          <div class="open-btn">🔗 点击进入资源</div>
+        </a>`;
+      });
+      html+='</div>';
+      const totalPages=Math.min(Math.ceil(data.total/15),20);
+      if(totalPages>1){
+        html+='<div class="pagination">';
+        if(data.page>1)html+=`<button class="page-btn" onclick="doSearch(${data.page-1})">← 上一页</button>`;
+        html+=`<button class="page-btn active">第 ${data.page} / ${totalPages} 页</button>`;
+        if(data.page<totalPages)html+=`<button class="page-btn" onclick="doSearch(${data.page+1})">下一页 →</button>`;
+        html+='</div>';
+      }
+      content.innerHTML=html;
+      window.scrollTo(0,0);
+    })
+    .catch(e=>{
+      isLoading=false; btn.textContent='搜索'; btn.disabled=false;
+      content.innerHTML=`<div class="empty"><div class="empty-icon">❌</div><div class="empty-text">请求失败</div><div class="empty-sub">${e.message}</div></div>`;
+    });
+}
+function clearResults(){
+  document.getElementById('kw').value='';
+  document.getElementById('content').innerHTML='<div class="empty"><div class="empty-icon">📚</div><div class="empty-text">输入关键词开始搜索</div><div class="empty-sub">搜索电子书、PDF文档、学习资料</div></div>';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('kw').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch(1);});
+});
+</script>
+</body>
+</html>
